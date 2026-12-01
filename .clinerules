@@ -1,0 +1,30 @@
+# Reglas del proyecto SafeRoute
+
+Lee `ARQUITECTURA.md` antes de proponer cambios importantes. Responde siempre en español.
+
+## Forma de trabajar
+- Haz solo lo que se pide. Una tarea pequeña cada vez.
+- Cambios mínimos: no reescribas archivos enteros si basta con modificar unas líneas.
+- No crees archivos que no se hayan pedido.
+- No instales librerías sin preguntar antes.
+- No ejecutes comandos destructivos (borrar, reset, push forzado) sin que te lo pida.
+- Si falta información o dudas entre dos opciones, pregunta en lugar de adivinar.
+
+## Tecnología
+- Next.js con App Router. Usa la versión que figura en `package.json` y no la cambies. No uses patrones de Pages Router (`pages/`, `getServerSideProps`).
+- TypeScript estricto: sin `any`. Tipa siempre los datos.
+- Tailwind CSS para los estilos. No añadas otras librerías de estilos.
+- Componentes de cliente solo cuando haga falta (`'use client'`).
+- Leaflet se carga solo en el cliente (importación dinámica sin SSR).
+- Los datos fijos (tipos de incidencia, límites, listas) van tipados dentro de una constante, por ejemplo `const TIPOS_INCIDENCIA = [...] as const`.
+- Nombres de variables y archivos en español, coherentes con `ARQUITECTURA.md`.
+
+## Seguridad (obligatorio)
+- El navegador nunca escribe directamente en la base de datos: toda escritura pasa por las rutas de `app/api`.
+- Valida siempre en el servidor lo que llega por la API (tipo permitido, longitud máxima, rangos de latitud y longitud).
+- Nunca pongas claves ni secretos en el código. Van en `.env.local`.
+- `SUPABASE_SERVICE_ROLE_KEY` nunca lleva el prefijo `NEXT_PUBLIC_`.
+- No guardes la IP en claro: solo un hash.
+
+## Documentación
+- Cuando termines una tarea, si te lo pido, añade una entrada corta a `docs/BITACORA.md`: qué se hizo, qué se decidió y por qué. No inventes detalles que no ocurrieron.
