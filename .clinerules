@@ -23,7 +23,7 @@ Lee `ARQUITECTURA.md` antes de proponer cambios importantes. Responde siempre en
 - El navegador nunca escribe directamente en la base de datos: toda escritura pasa por las rutas de `app/api`.
 - Valida siempre en el servidor lo que llega por la API (tipo permitido, longitud máxima, rangos de latitud y longitud).
 - Nunca pongas claves ni secretos en el código. Van en `.env.local`.
-- `SUPABASE_SERVICE_ROLE_KEY` nunca lleva el prefijo `NEXT_PUBLIC_`.
+- `SUPABASE_SERVICE_ROLE_KEY` y `HUELLA_SAL` nunca lleva el prefijo `NEXT_PUBLIC_`.
 - No guardes la IP en claro: solo un hash.
 
 ## Documentación
