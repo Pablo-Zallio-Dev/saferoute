@@ -1,7 +1,5 @@
-import { TIPOS_INCIDENCIA } from '@/types/incidencia';
-import type { DatosIncidenciaInput, TipoIncidencia } from '@/types/incidencia';
-
-export const MAX_CARACTERES_DESCRIPCION = 280;
+import { MAX_CARACTERES_DESCRIPCION, NIVELES_PELIGRO } from '@/types/incidencia';
+import type { DatosIncidenciaInput, NivelPeligro } from '@/types/incidencia';
 
 export type ResultadoValidacion =
   | { valido: true; datos: DatosIncidenciaInput }
@@ -11,10 +9,10 @@ function esObjeto(valor: unknown): valor is Record<string, unknown> {
   return typeof valor === 'object' && valor !== null && !Array.isArray(valor);
 }
 
-function esTipoValido(valor: unknown): valor is TipoIncidencia {
+function esNivelValido(valor: unknown): valor is NivelPeligro {
   return (
     typeof valor === 'string' &&
-    (TIPOS_INCIDENCIA as readonly string[]).includes(valor)
+    (NIVELES_PELIGRO as readonly string[]).includes(valor)
   );
 }
 
@@ -27,11 +25,7 @@ export function validarIncidencia(datos: unknown): ResultadoValidacion {
     return { valido: false, error: 'Los datos enviados no son válidos' };
   }
 
-  const { tipo, descripcion, lat, lng } = datos;
-
-  if (!esTipoValido(tipo)) {
-    return { valido: false, error: 'El tipo de incidencia no es válido' };
-  }
+  const { descripcion, peligro, lat, lng } = datos;
 
   if (typeof descripcion !== 'string') {
     return { valido: false, error: 'La descripción es obligatoria' };
@@ -47,9 +41,16 @@ export function validarIncidencia(datos: unknown): ResultadoValidacion {
     };
   }
 
+  if (!esNivelValido(peligro)) {
+    return { valido: false, error: 'El nivel de peligro no es válido' };
+  }
+
   if (!esNumeroEnRango(lat, -90, 90) || !esNumeroEnRango(lng, -180, 180)) {
     return { valido: false, error: 'La ubicación no es válida' };
   }
 
-  return { valido: true, datos: { tipo, descripcion: descripcionLimpia, lat, lng } };
+  return {
+    valido: true,
+    datos: { descripcion: descripcionLimpia, peligro, lat, lng },
+  };
 }
