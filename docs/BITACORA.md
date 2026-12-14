@@ -1,4 +1,4 @@
-## Fase 2 — Mapa con Leaflet ([02/12/2026])
+## Fase 2 — Mapa con Leaflet (02/12/2026)
 
 **Qué hice:** mostrar un mapa de Valencia a pantalla completa con OpenStreetMap, usando Next.js (App Router), TypeScript y react-leaflet 5. Archivos: `components/Mapa.tsx`, `components/MapaCliente.tsx` y `app/page.tsx`.
 
@@ -16,7 +16,7 @@
 
 **Qué aprendí:** revisar cada propuesta antes de aceptarla me ahorró errores que habrían aparecido más tarde. Dividir el trabajo en tareas pequeñas y con límites claros funciona mejor con este modelo.
 
-## Fase 3 — Datos con Supabase ([fecha])
+## Fase 3 — Datos con Supabase (03/12/2026)
 
 **Qué hice:** crear la base de datos en Supabase, una API (`GET /api/incidencias`) que lee las incidencias activas, y mostrarlas como marcadores en el mapa. Archivos: `types/incidencia.ts`, `lib/supabase-servidor.ts`, `app/api/incidencias/route.ts` y `components/Mapa.tsx`.
 
@@ -37,3 +37,30 @@
 **Flujo de ramas.** A partir de esta fase trabajo con `main` (estable), `develop` (integración) y una rama por fase. Al fusionar la fase 2 en GitHub y también en local, `git push` fue rechazado por tener dos commits de merge distintos. Lo resolví con `git pull`, tras comprobar con `git log` que no había nada propio sin subir. Aprendizaje: fusionar en un único sitio.
 
 **Qué aprendí:** revisar cada propuesta, línea por línea, me permitió encontrar errores que habrían llegado a producción, como exponer la huella o una clave mal nombrada. En seguridad, un fallo de la IA no avisa: hay que comprobarlo.
+
+## Fase 4 — Crear incidencias (14/12/2026)
+
+**Qué hice:** permitir que un senderista registre una incidencia: tocar el mapa para marcar el punto, describir lo que ha encontrado, elegir un nivel de peligro y enviarla. Incluye la ruta `POST /api/incidencias` (con validación en el servidor y huella), `components/FormularioIncidencia.tsx` y `components/Principal.tsx`, que mantiene el estado y el flujo. `Mapa.tsx` pasó a recibir los datos por props.
+
+**Decisiones**
+- **Rediseñé el formulario a mitad de fase.** Empecé con tres tipos de incidencia (cartel roto, obstáculo, otro). Luego pensé en que el usuario escribiera el tipo con sus palabras, y lo descarté: con texto libre se pierden los colores y cualquier filtro. Acabé con **descripción libre y un nivel de peligro** (alto, medio o bajo) con tres botones, y sin tipo. Cada nivel tiene su color (rojo, naranja, amarillo) y la palabra aparece también en el popup, para que el color no sea lo único que informa. Elegí esa solución porque a quien consulta le importa más cuánta gravedad tiene lo que va a encontrar que su categoría, y porque es más rápido de rellenar. Los niveles no tienen criterios fijos: cada lector decide por la descripción si se atreve.
+- **Descripción de 200 caracteres** (antes 280), para que se escriba rápido en ruta y el popup quede compacto.
+- **Huella con HMAC-SHA256.** La huella es un código derivado de la IP y de una clave secreta del servidor (`HUELLA_SAL`). Permite contar cuántas incidencias envía un mismo origen sin guardar la IP, ni identificar a nadie. La calcula siempre el servidor, nunca el navegador, y nunca se devuelve en las respuestas.
+- **Límite anti-spam: 20 por hora y 50 por día.** Había puesto 5 por hora, pero un senderista puede encontrar varias incidencias en una misma ruta y registrarlas todas al recuperar cobertura. Lo subí tras pensar en un caso real. (El límite se implementa en la fase 6.)
+- **El servidor solo usa los campos validados**, nunca el cuerpo original de la petición, para que nadie pueda colar campos como `estado`.
+- **Sin librería de estado.** `Principal` guarda en `useState` la lista, el modo (navegando, eligiendo, formulario) y el punto elegido, y se los pasa al mapa y al formulario por props.
+- **Una sola fuente para las constantes.** Los niveles, etiquetas, colores y el límite de la descripción viven en `types/incidencia.ts`. Antes estaban repetidos en varios archivos.
+
+**Problemas y cómo los resolví**
+1. **La IA guardó la IP en claro.** El agente propuso `const huella = ip` en lugar de llamar a la función que calcula el hash, e incluso lo justificaba en un comentario. Lo vi al revisar el código antes de guardarlo. Aprendizaje: una instrucción de seguridad explícita no garantiza que el agente la cumpla, así que hay que leer cada línea relacionada con datos personales.
+2. **Más errores del agente en la ruta y en `huella.ts`:** usaba `exito` cuando la función devolvía `valido`, un JSON inválido daba 500 en lugar de 400, la sal de la huella no se leía nunca por un error de escritura en el nombre de la variable, e importaba un tipo que no existe en `next/server`.
+3. **En el formulario y en `Principal`** hubo imports que faltaban, errores mostrados con `alert()`, texto blanco sobre el amarillo, `<Mapa />` sin las props que necesita, y un manejador de clic que pasaba al modo equivocado y habría impedido llegar al formulario. Los corregí y usé `tsc --noEmit` como comprobación.
+4. **Pensé que se podía ejecutar el script de creación de tablas para cambiar la base de datos.** Supabase respondió que la tabla ya existía. Aprendizaje: `create table` crea desde cero y `alter table` modifica lo existente. Además, Supabase pide confirmación al quitar columnas.
+5. **El formulario tapaba el punto que acababa de tocar.** El panel inferior ocupa parte del mapa. Añadí un pequeño componente que desplaza el mapa para que el punto quede en la parte alta si se ha tocado en la mitad inferior.
+6. **Dejé de usar el agente para algunos archivos.** Para `validacion.ts`, el mapa y `Principal`, revisar y corregir las propuestas llevaba más tiempo que escribirlos yo con una buena especificación.
+
+**Pruebas:** probé el `POST` con `curl` en seis casos (uno correcto y cinco con datos inválidos: nivel inventado, descripción vacía, latitud fuera de rango, formato antiguo y descripción de 201 caracteres) y comprobé que los inválidos no crean filas.
+
+**Pendiente:** el límite anti-spam (fase 6). Hasta entonces no despliego: sin límite, cualquiera podría llenar la base de datos.
+
+**Qué aprendí:** definir bien el flujo antes de programar ahorra trabajo, y cambiarlo a tiempo costó mucho menos que cambiarlo después. Y que la revisión del código generado por IA no es opcional en las partes de seguridad.
