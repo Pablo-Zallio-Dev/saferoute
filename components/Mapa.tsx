@@ -1,93 +1,109 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { MapContainer, Marker, Popup, TileLayer } from 'react-leaflet';
+import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet';
+import { useEffect } from 'react';
 import L from 'leaflet';
 import type { LatLngTuple } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import type { IncidenciaPublica, TipoIncidencia } from '@/types/incidencia';
+import { COLORES_PELIGRO, ETIQUETAS_PELIGRO } from '@/types/incidencia';
+import type { IncidenciaPublica } from '@/types/incidencia';
 
 // Coordenadas de Valencia (latitud, longitud)
 const VALENCIA_COORDENADAS: LatLngTuple = [39.4699, -0.3763];
 
-const COLORES_TIPO: Record<TipoIncidencia, string> = {
-  cartel_roto: 'bg-orange-500',
-  obstaculo: 'bg-red-600',
-  otro: 'bg-slate-500',
-};
-
-const ETIQUETAS_TIPO: Record<TipoIncidencia, string> = {
-  cartel_roto: 'Cartel roto',
-  obstaculo: 'Obstáculo',
-  otro: 'Otro',
-};
-
-function crearIcono(tipo: TipoIncidencia) {
+function crearIcono(clasesColor: string) {
   return L.divIcon({
     className: '',
-    html: `<div class="${COLORES_TIPO[tipo]} h-5 w-5 rounded-full border-2 border-white shadow"></div>`,
+    html: `<div class="${clasesColor} h-5 w-5 rounded-full border-2 border-white shadow"></div>`,
     iconSize: [20, 20],
     iconAnchor: [10, 10],
   });
 }
 
-function MarcadorIncidencia({ incidencia }: { incidencia: IncidenciaPublica }) {
-  return (
-    <Marker
-      position={[incidencia.lat, incidencia.lng]}
-      icon={crearIcono(incidencia.tipo)}
-    >
-      <Popup>
-        <strong>{ETIQUETAS_TIPO[incidencia.tipo]}</strong>
-        <p>{incidencia.descripcion}</p>
-      </Popup>
-    </Marker>
-  );
+interface MapaProps {
+  incidencias: IncidenciaPublica[];
+  puntoElegido: LatLngTuple | null;
+  eligiendoPunto: boolean;
+  onElegirPunto: (lat: number, lng: number) => void;
 }
 
-export default function Mapa() {
-  const [incidencias, setIncidencias] = useState<IncidenciaPublica[]>([]);
-  const [error, setError] = useState<string | null>(null);
+// Escucha los toques en el mapa solo cuando se está eligiendo un punto
+function SelectorDePunto({
+  activo,
+  onElegir,
+}: {
+  activo: boolean;
+  onElegir: (lat: number, lng: number) => void;
+}) {
+  useMapEvents({
+    click(evento) {
+      if (activo) onElegir(evento.latlng.lat, evento.latlng.lng);
+    },
+  });
+  return null;
+}
+
+
+// Cuando se elige un punto en la mitad inferior, sube el mapa para que
+// el punto no quede tapado por el formulario
+function AjustarVista({ punto }: { punto: LatLngTuple | null }) {
+  const mapa = useMap();
+  const lat = punto?.[0];
+  const lng = punto?.[1];
 
   useEffect(() => {
-    let activo = true;
-    fetch('/api/incidencias')
-      .then((res) => {
-        if (!res.ok) throw new Error('Respuesta no válida');
-        return res.json() as Promise<IncidenciaPublica[]>;
-      })
-      .then((data) => {
-        if (activo) setIncidencias(data);
-      })
-      .catch(() => {
-        if (activo) setError('No se pudieron cargar las incidencias');
-      });
-    return () => {
-      activo = false;
-    };
-  }, []);
+    if (lat === undefined || lng === undefined) return;
+    const alto = mapa.getSize().y;
+    const posicion = mapa.latLngToContainerPoint([lat, lng]);
+    if (posicion.y > alto * 0.4) {
+      mapa.panBy([0, posicion.y - alto * 0.25], { animate: true });
+    }
+  }, [lat, lng, mapa]);
 
+  return null;
+}
+
+
+export default function Mapa({
+  incidencias,
+  puntoElegido,
+  eligiendoPunto,
+  onElegirPunto,
+}: MapaProps) {
   return (
-    <div className="relative h-screen w-full">
-      <MapContainer
-        center={VALENCIA_COORDENADAS}
-        zoom={13}
-        style={{ height: '100%', width: '100%' }}
-      >
-        <TileLayer
-          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-          maxZoom={19}
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors'
-        />
-        {incidencias.map((inc) => (
-          <MarcadorIncidencia key={inc.id} incidencia={inc} />
-        ))}
-      </MapContainer>
-      {error && (
-        <div className="absolute left-4 top-4 z-[1000] rounded bg-yellow-100 px-4 py-2 text-yellow-800 shadow">
-          {error}
-        </div>
+    <MapContainer
+      center={VALENCIA_COORDENADAS}
+      zoom={13}
+      style={{ height: '100%', width: '100%' }}
+    >
+      <TileLayer
+        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+        maxZoom={19}
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors'
+      />
+      <SelectorDePunto activo={eligiendoPunto} onElegir={onElegirPunto} />
+      <AjustarVista punto={puntoElegido} />
+      {incidencias.map((inc) => (
+        <Marker
+          key={inc.id}
+          position={[inc.lat, inc.lng]}
+          icon={crearIcono(COLORES_PELIGRO[inc.peligro])}
+        >
+          <Popup>
+            <span
+              className={`${COLORES_PELIGRO[inc.peligro]} ${
+                inc.peligro === 'bajo' ? 'text-black' : 'text-white'
+              } rounded px-2 py-0.5 text-sm font-semibold`}
+            >
+              {ETIQUETAS_PELIGRO[inc.peligro]}
+            </span>
+            <p>{inc.descripcion}</p>
+          </Popup>
+        </Marker>
+      ))}
+      {puntoElegido && (
+        <Marker position={puntoElegido} icon={crearIcono('bg-blue-600')} />
       )}
-    </div>
+    </MapContainer>
   );
 }

@@ -1,5 +1,6 @@
-import MapaContainer from '@/components/MapaCliente';
+import Principal from '@/components/Principal';
 
 export default function Home() {
-  return <MapaContainer />;
+  return <Principal />;
 }
+
