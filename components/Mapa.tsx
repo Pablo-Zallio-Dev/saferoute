@@ -27,6 +27,7 @@ interface MapaProps {
   onElegirPunto: (lat: number, lng: number) => void;
   idsEditables: ReadonlySet<string>;
   onEditar: (incidencia: IncidenciaPublica) => void;
+  onMarcarResuelta: (id: string) => void;
 }
 
 // Escucha los toques en el mapa solo cuando se está eligiendo un punto
@@ -68,10 +69,12 @@ function MarcadorIncidencia({
   incidencia,
   editable,
   onEditar,
+  onMarcarResuelta,
 }: {
   incidencia: IncidenciaPublica;
   editable: boolean;
   onEditar: (incidencia: IncidenciaPublica) => void;
+  onMarcarResuelta: (id: string) => void;
 }) {
   const mapa = useMap();
 
@@ -89,18 +92,30 @@ function MarcadorIncidencia({
           {ETIQUETAS_PELIGRO[incidencia.peligro]}
         </span>
         <p>{incidencia.descripcion}</p>
-        {editable && (
+        <div className="flex gap-2">
+          {editable && (
+            <button
+              type="button"
+              onClick={() => {
+                mapa.closePopup();
+                onEditar(incidencia);
+              }}
+              className="rounded bg-blue-600 px-3 py-1 text-sm font-medium text-white hover:bg-blue-700"
+            >
+              Editar
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
               mapa.closePopup();
-              onEditar(incidencia);
+              onMarcarResuelta(incidencia.id);
             }}
-            className="rounded bg-blue-600 px-3 py-1 text-sm font-medium text-white hover:bg-blue-700"
+            className="rounded bg-gray-200 px-3 py-1 text-sm font-medium text-gray-800 hover:bg-gray-300"
           >
-            Editar
+            Ya no está aquí
           </button>
-        )}
+        </div>
       </Popup>
     </Marker>
   );
@@ -113,6 +128,7 @@ export default function Mapa({
   onElegirPunto,
   idsEditables,
   onEditar,
+  onMarcarResuelta,
 }: MapaProps) {
   return (
     <MapContainer
@@ -133,6 +149,7 @@ export default function Mapa({
           incidencia={inc}
           editable={idsEditables.has(inc.id)}
           onEditar={onEditar}
+          onMarcarResuelta={onMarcarResuelta}
         />
       ))}
       {puntoElegido && (

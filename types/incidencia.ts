@@ -19,6 +19,14 @@ export const COLORES_PELIGRO: Record<NivelPeligro, string> = {
 
 export const MAX_CARACTERES_DESCRIPCION = 200;
 
+// Marcas de "ya no está aquí" necesarias (de dispositivos distintos) para ocultar
+// una incidencia. Las de peligro alto exigen más para que sea más difícil ocultarlas.
+export const UMBRAL_MARCAS_RESUELTA: Record<NivelPeligro, number> = {
+  alto: 3,
+  medio: 2,
+  bajo: 2,
+};
+
 // Fila completa de la tabla: solo se usa en el servidor
 export interface Incidencia {
   id: string;
@@ -56,4 +64,9 @@ export interface DatosEdicionInput {
   descripcion: string;
   peligro: NivelPeligro;
   tokenEdicion: string;
+}
+
+// Respuesta de la ruta que registra una marca de "resuelta"
+export interface RespuestaMarcaResuelta {
+  estado: EstadoIncidencia;
 }
