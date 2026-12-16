@@ -6,16 +6,19 @@ import type { LatLngTuple } from 'leaflet';
 import FormularioIncidencia from './FormularioIncidencia';
 import { guardarCodigoEdicion, leerCodigosEdicion } from '@/lib/codigos-edicion';
 import type { CodigosEdicion } from '@/lib/codigos-edicion';
-import type { IncidenciaPublica } from '@/types/incidencia';
+import type { IncidenciaPublica, RespuestaMarcaResuelta } from '@/types/incidencia';
 
 const Mapa = dynamic(() => import('./Mapa'), { ssr: false });
 
 type Modo = 'navegando' | 'eligiendo' | 'formulario' | 'editando';
 type Punto = { lat: number; lng: number };
 
+const DURACION_AVISO_MS = 5000;
+
 export default function Principal() {
   const [incidencias, setIncidencias] = useState<IncidenciaPublica[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
   const [modo, setModo] = useState<Modo>('navegando');
   const [puntoElegido, setPuntoElegido] = useState<Punto | null>(null);
   const [incidenciaEditada, setIncidenciaEditada] = useState<IncidenciaPublica | null>(null);
@@ -41,6 +44,13 @@ export default function Principal() {
       activo = false;
     };
   }, []);
+
+  // El aviso desaparece solo a los pocos segundos
+  useEffect(() => {
+    if (!aviso) return;
+    const temporizador = setTimeout(() => setAviso(null), DURACION_AVISO_MS);
+    return () => clearTimeout(temporizador);
+  }, [aviso]);
 
   const idsEditables = useMemo(() => new Set(Object.keys(codigos)), [codigos]);
 
@@ -72,6 +82,34 @@ export default function Principal() {
     cerrarFormulario();
   }
 
+  function quitarDelMapa(id: string) {
+    setIncidencias((anteriores) => anteriores.filter((i) => i.id !== id));
+  }
+
+  async function marcarResuelta(id: string) {
+    try {
+      const res = await fetch(`/api/incidencias/${id}/resuelta`, { method: 'POST' });
+
+      if (res.ok) {
+        const { estado } = (await res.json()) as RespuestaMarcaResuelta;
+        if (estado === 'resuelta') {
+          quitarDelMapa(id);
+          setAviso('Gracias por avisar. La incidencia ya se ha ocultado del mapa.');
+        } else {
+          setAviso('Gracias por avisar. Si otro senderista lo confirma, se ocultará.');
+        }
+        return;
+      }
+
+      const cuerpo = (await res.json().catch(() => null)) as { error?: string } | null;
+      // 404: la copia del mapa estaba desactualizada (ya no existe o ya está resuelta)
+      if (res.status === 404) quitarDelMapa(id);
+      setAviso(cuerpo?.error ?? 'No se pudo registrar el aviso');
+    } catch {
+      setAviso('No se pudo conectar con el servidor');
+    }
+  }
+
   const puntoParaMapa: LatLngTuple | null = puntoElegido
     ? [puntoElegido.lat, puntoElegido.lng]
     : null;
@@ -90,6 +128,7 @@ export default function Principal() {
         onElegirPunto={elegirPunto}
         idsEditables={idsEditables}
         onEditar={empezarEdicion}
+        onMarcarResuelta={marcarResuelta}
       />
 
       {modo === 'navegando' && (
@@ -127,6 +166,15 @@ export default function Principal() {
             onGuardada={incidenciaGuardada}
             onCancelar={cerrarFormulario}
           />
+        </div>
+      )}
+
+      {aviso && (
+        <div
+          role="status"
+          className="absolute left-1/2 top-4 z-[1000] w-[90%] max-w-md -translate-x-1/2 rounded bg-gray-800 px-4 py-3 text-center text-sm text-white shadow-lg"
+        >
+          {aviso}
         </div>
       )}
 

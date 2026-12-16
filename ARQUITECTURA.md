@@ -20,6 +20,12 @@ No hay tipo ni título: solo descripción y nivel de peligro.
 2. El formulario se abre con los datos actuales. Se pueden cambiar la descripción y el nivel de peligro (la ubicación no).
 3. Guarda y el marcador se actualiza al momento.
 
+**Avisar de que una incidencia ya no está**
+
+1. Toca el marcador y pulsa **Ya no está aquí**. Cualquier visitante puede hacerlo, tenga o no el código de edición.
+2. Aparece un aviso breve: "Gracias por avisar. Si otro senderista lo confirma, se ocultará." Si el aviso completa el umbral, el marcador desaparece al momento y el aviso lo dice.
+3. Si ese dispositivo ya había avisado, ve "Ya has avisado de esto". No se muestra cuántas marcas lleva cada incidencia.
+
 ## Niveles de peligro
 
 | Nivel | Valor guardado | Color |
@@ -94,7 +100,7 @@ Clave primaria (`incidencia_id`, `huella`): un dispositivo solo puede marcar una
 
 ## Reglas de negocio
 
-- Una incidencia pasa a `resuelta` cuando recibe **2 marcas de huellas distintas**. Se oculta del mapa pero **no se borra**.
+- Una incidencia pasa a `resuelta` cuando recibe marcas de huellas distintas: **2 marcas** si su peligro es bajo o medio, y **3** si es alto (más difícil de ocultar por error o por abuso). Los umbrales viven en `UMBRAL_MARCAS_RESUELTA`. Se oculta del mapa pero **no se borra**. Reabrir una incidencia resuelta no existe: si seguía ahí, se crea otra.
 - Límite anti-spam por huella: **20 incidencias por hora y 50 por día**. Los valores van en constantes, para poder ajustarlos.
 - Solo se guarda la ubicación de la incidencia, nunca la del usuario.
 - **Edición:** solo puede editar quien tiene el código de edición, que el servidor entrega **una sola vez**, al crear la incidencia, y que el navegador guarda en su `localStorage`. Se pueden cambiar la descripción y el nivel de peligro, no la ubicación. No se pueden editar incidencias ya resueltas ni las antiguas (sin código). No hay borrado ni historial de cambios.
@@ -106,7 +112,7 @@ Clave primaria (`incidencia_id`, `huella`): un dispositivo solo puede marcar una
 | `GET /api/incidencias` | Devuelve las incidencias con estado `activa` (solo columnas públicas) |
 | `POST /api/incidencias` | Valida `{ descripcion, peligro, lat, lng }`, calcula la huella, crea la incidencia y devuelve las columnas públicas más `tokenEdicion` (solo esta vez) |
 | `PATCH /api/incidencias/[id]` | Valida `{ descripcion, peligro, tokenEdicion }` y actualiza solo si el id, el estado `activa` y el hash del código coinciden, en una sola consulta. Cualquier rechazo (código incorrecto, id inexistente, incidencia resuelta o antigua) devuelve el mismo mensaje |
-| `POST /api/incidencias/[id]/resuelta` | Añade una marca de resuelta y actualiza el estado si procede |
+| `POST /api/incidencias/[id]/resuelta` | Registra una marca de la huella del dispositivo (la clave primaria impide repetirla: 409), cuenta las marcas y, si se alcanza el umbral del nivel de peligro, pasa la incidencia a `resuelta`. La marca se inserta antes de contar para que dos avisos simultáneos no se pisen. Una incidencia inexistente, ya resuelta o con id mal formado devuelve el mismo 404 |
 
 ## Seguridad
 
@@ -121,6 +127,7 @@ Clave primaria (`incidencia_id`, `huella`): un dispositivo solo puede marcar una
 
 - Sin registro, el límite anti-spam no detiene un abuso decidido, y varias personas pueden compartir IP.
 - El código de edición vive en el navegador: si el usuario borra los datos del navegador o cambia de dispositivo, pierde la posibilidad de editar esa incidencia (la incidencia no se borra). Para editar desde cualquier dispositivo haría falta el inicio de sesión.
+- Quien marca "Ya no está aquí" puede no haber ido realmente al lugar, y con VPN o varias redes una persona puede reunir varias huellas. Los 3 avisos exigidos a las de peligro alto suben el esfuerzo, pero no lo eliminan.
 - La descripción es texto libre sin moderación.
 - En zonas de montaña puede no haber cobertura.
 - Supabase pausa los proyectos gratuitos tras una semana de poca actividad; se mitiga con una consulta programada diaria.
@@ -132,8 +139,8 @@ Clave primaria (`incidencia_id`, `huella`): un dispositivo solo puede marcar una
 3. Crear las tablas en Supabase y mostrar incidencias en el mapa. (hecha)
 4. Crear incidencias: ruta `POST` con validación y huella, y formulario. (hecha)
 4b. Editar incidencias con código de edición guardado en el navegador. (hecha)
-5. Marcar como resuelta y ocultar tras 2 marcas.
-6. Límite anti-spam.
+5. Marcar como resuelta: 2 marcas (3 si el peligro es alto). (hecha)
+6. Límite anti-spam: debe cubrir tanto la creación de incidencias como las marcas de resuelta.
 7. Despliegue en Vercel y README.
 
 Segunda versión del proyecto: inicio de sesión (y con él, editar desde cualquier dispositivo), fotos, filtros, confirmaciones.

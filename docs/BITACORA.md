@@ -94,3 +94,26 @@
 **Pendiente:** el límite anti-spam (fase 6) y los detalles de uso en móvil (el teclado al escribir y la barra del navegador).
 
 **Qué aprendí:** que en una app sin cuentas la identidad hay que diseñarla, y que la decisión importante no era el código, sino qué pasa cuando se pierde. Y que hacer una sola comprobación en la propia consulta evita dar pistas a quien intente atacar.
+
+## Fase 5 — Marcar una incidencia como resuelta ([fecha])
+
+**Qué hice:** un botón "Ya no está aquí" en el popup de cada incidencia. Cuando varios dispositivos distintos lo pulsan, la incidencia pasa a `resuelta` y se oculta del mapa sin borrarse. Incluye la ruta `POST /api/incidencias/[id]/resuelta`, el umbral por nivel de peligro en `types/incidencia.ts`, y en el cliente el botón, un aviso temporal y la actualización inmediata del mapa.
+
+**Decisiones**
+- **Más marcas para lo más grave: 2 para peligro bajo y medio, 3 para alto.** El peor fallo posible es que una incidencia de peligro alto desaparezca por error o por mala intención, porque alguien podría salir sin saber que sigue ahí. Sin cuentas no se puede evitar del todo, pero subir el umbral de las graves aumenta el esfuerzo necesario para ocultarlas. Los valores viven en una constante tipada (`UMBRAL_MARCAS_RESUELTA`), ajustable en un solo sitio.
+- **Una marca por dispositivo, garantizada por la base de datos.** La clave primaria (`incidencia_id`, `huella`) hace que repetir el aviso falle con un error que el servidor traduce en "Ya has avisado de esto". No hay que comprobarlo a mano.
+- **Insertar la marca antes de contar.** Así, si dos personas pulsan a la vez, la segunda siempre ve las dos marcas y el umbral se detecta. La actualización de estado es idempotente: si dos peticiones la hacen a la vez, el resultado es el mismo.
+- **Ocultar, no borrar.** La incidencia resuelta queda en la base de datos con su estado. Reabrirla no existe: si seguía ahí, se crea otra.
+- **El mismo 404 para tres casos** (incidencia inexistente, ya resuelta o con identificador mal formado), para no dar pistas.
+- **No se enseña cuántas marcas lleva una incidencia.** Un contador invitaría a manipular ("solo falta una") y no aporta nada a quien consulta.
+- **Aviso temporal en pantalla** en lugar de ventanas emergentes, y si el servidor responde 404 (el mapa tenía una copia desactualizada), el marcador se quita al momento.
+
+**Problemas y cómo los resolví**
+1. **Pegué el marcador `ID_MEDIO` literalmente en el `curl`** en lugar de sustituirlo por un identificador real. La ruta respondió 404 "La incidencia no existe", que es lo correcto: el identificador no tenía formato válido. Fue una comprobación gratuita de que el 404 funciona.
+2. **Todas mis pruebas locales comparten la misma huella**, porque en local no llega cabecera de IP. Para simular otros dispositivos usé `-H "x-forwarded-for: ..."` con IP inventadas. Aprendizaje: la lógica de umbrales se puede probar sin desplegar, pero conviene recordar que la IP se puede falsear desde un cliente de pruebas, así que la huella frena el spam casual y no un ataque decidido.
+
+**Pruebas:** con `curl`, comprobé que una incidencia de peligro medio pasa a resuelta con 2 marcas de huellas distintas y la de peligro alto con 3; que repetir una marca da 409; que una incidencia ya resuelta o con un identificador mal formado da 404; y que en la tabla `marcas_resuelta` solo quedan las marcas aceptadas. En el navegador: el aviso según el caso, la desaparición inmediata del marcador al alcanzar el umbral, y el caso de la copia desactualizada.
+
+**Pendiente:** el límite anti-spam (fase 6), que tiene que cubrir **también** las marcas de resuelta: si solo limitara la creación, alguien podría ocultar muchas incidencias desde distintas IP. Hasta entonces, no se despliega.
+
+**Qué aprendí:** que en una app sin cuentas cada decisión de moderación es un compromiso, y que lo más útil es pensar qué fallo es peor (aquí, ocultar un peligro real) y poner el esfuerzo donde más importa.
