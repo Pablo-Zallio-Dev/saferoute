@@ -30,10 +30,18 @@ export interface Incidencia {
   estado: EstadoIncidencia;
   huella: string;
   autor: string | null;
+  token_edicion_hash: string | null; // las incidencias antiguas no tienen
 }
 
-// Lo que se envía al navegador: sin huella ni autor
-export type IncidenciaPublica = Omit<Incidencia, "huella" | "autor">;
+// Lo que se envía al navegador: sin huella, autor ni código de edición
+export type IncidenciaPublica = Omit<
+  Incidencia,
+  "huella" | "autor" | "token_edicion_hash"
+>;
+
+// Respuesta del POST al crear: la incidencia pública + el código de edición,
+// que se entrega una sola vez (en la base de datos solo se guarda su hash)
+export type IncidenciaCreada = IncidenciaPublica & { tokenEdicion: string };
 
 // Lo que envía el navegador al crear: la huella la calcula el servidor
 export interface DatosIncidenciaInput {
@@ -41,4 +49,11 @@ export interface DatosIncidenciaInput {
   peligro: NivelPeligro;
   lat: number;
   lng: number;
+}
+
+// Lo que envía el navegador al editar: no se puede cambiar la ubicación
+export interface DatosEdicionInput {
+  descripcion: string;
+  peligro: NivelPeligro;
+  tokenEdicion: string;
 }

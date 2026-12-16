@@ -8,6 +8,7 @@ Lee `ARQUITECTURA.md` antes de proponer cambios importantes. Responde siempre en
 - No crees archivos que no se hayan pedido.
 - No instales librerías sin preguntar antes.
 - No ejecutes comandos destructivos (borrar, reset, push forzado) sin que te lo pida.
+- No dejes archivos cortados ni a medias. Si no puedes terminar un archivo, dilo.
 - Si falta información o dudas entre dos opciones, pregunta en lugar de adivinar.
 
 ## Tecnología
@@ -16,15 +17,20 @@ Lee `ARQUITECTURA.md` antes de proponer cambios importantes. Responde siempre en
 - Tailwind CSS para los estilos. No añadas otras librerías de estilos.
 - Componentes de cliente solo cuando haga falta (`'use client'`).
 - Leaflet se carga solo en el cliente (importación dinámica sin SSR).
-- Los datos fijos (tipos de incidencia, límites, listas) van tipados dentro de una constante, por ejemplo `const TIPOS_INCIDENCIA = [...] as const`.
+- `localStorage` solo se usa en componentes de cliente y dentro de efectos o de respuestas de `fetch`, nunca durante el renderizado.
+- Los datos fijos (niveles de peligro, colores, etiquetas, límites) van tipados dentro de una constante, por ejemplo `const NIVELES_PELIGRO = ["alto", "medio", "bajo"] as const`. Cada constante se define en un solo archivo y se importa donde haga falta, sin duplicarla.
 - Nombres de variables y archivos en español, coherentes con `ARQUITECTURA.md`.
 
 ## Seguridad (obligatorio)
-- El navegador nunca escribe directamente en la base de datos: toda escritura pasa por las rutas de `app/api`.
-- Valida siempre en el servidor lo que llega por la API (tipo permitido, longitud máxima, rangos de latitud y longitud).
+- El navegador nunca habla con Supabase: toda lectura y escritura pasa por las rutas de `app/api`.
+- Valida siempre en el servidor lo que llega por la API (nivel permitido, longitud de la descripción, rangos de latitud y longitud, formato del código de edición) y usa solo los campos validados, nunca el cuerpo original.
 - Nunca pongas claves ni secretos en el código. Van en `.env.local`.
-- `SUPABASE_SERVICE_ROLE_KEY` y `HUELLA_SAL` nunca lleva el prefijo `NEXT_PUBLIC_`.
-- No guardes la IP en claro: solo un hash.
+- `SUPABASE_SECRET_KEY` y `HUELLA_SAL` nunca llevan el prefijo `NEXT_PUBLIC_`.
+- La huella se calcula con `calcularHuella` (HMAC SHA-256). No guardes ni devuelvas la IP, y nunca devuelvas la huella al navegador.
+- Nunca uses `select('*')`: pide siempre solo las columnas públicas (`id, descripcion, peligro, lat, lng, creada_en, estado`). Así no salen `huella`, `autor` ni `token_edicion_hash`.
+- El código de edición (`tokenEdicion`) solo se devuelve en la respuesta del `POST` que crea la incidencia. Nunca lo escribas en registros (`console.log`) ni lo pidas en ningún `select`. En la base de datos solo se guarda su hash (`token_edicion_hash`), que tampoco se devuelve.
+- Al editar, la comprobación del código va en la misma consulta de actualización y cualquier rechazo devuelve el mismo mensaje.
+- No abras ni leas `.env.local`.
 
 ## Documentación
 - Cuando termines una tarea, si te lo pido, añade una entrada corta a `docs/BITACORA.md`: qué se hizo, qué se decidió y por qué. No inventes detalles que no ocurrieron.

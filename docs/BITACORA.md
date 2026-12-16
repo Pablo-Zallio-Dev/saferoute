@@ -64,3 +64,33 @@
 **Pendiente:** el límite anti-spam (fase 6). Hasta entonces no despliego: sin límite, cualquiera podría llenar la base de datos.
 
 **Qué aprendí:** definir bien el flujo antes de programar ahorra trabajo, y cambiarlo a tiempo costó mucho menos que cambiarlo después. Y que la revisión del código generado por IA no es opcional en las partes de seguridad.
+
+## Fase 4b — Editar incidencias (15/12/2026)
+
+**Qué hice:** permitir que quien crea una incidencia pueda corregirla después (descripción y nivel de peligro, no la ubicación) sin que exista inicio de sesión. Incluye la ruta `PATCH /api/incidencias/[id]`, un código de edición que genera el servidor, un pequeño módulo que guarda esos códigos en el navegador, y el formulario reutilizado para crear y editar.
+
+**El problema de diseño:** sin cuentas, la app no sabe quién es cada persona. Si cualquiera pudiera editar cualquier incidencia, se podría cambiar un "Peligro alto" por uno "bajo" en la de otro, y eso es peor que no tener edición. La huella (el hash de la IP) tampoco sirve para identificar a quien edita: dos personas en la misma wifi comparten IP, y una misma persona cambia de IP al pasar de wifi a datos.
+
+**Decisiones**
+- **Código de edición como "resguardo".** Al crear una incidencia, el servidor genera un código aleatorio de 256 bits y lo devuelve **una sola vez**. El navegador lo guarda en `localStorage`. Para editar, lo envía; si coincide, se permite el cambio. En la base de datos solo se guarda su hash.
+- **SHA-256 sin clave para el código, pero HMAC con sal para la huella.** La huella parte de una IP, que tiene pocas combinaciones y se podría adivinar probando todas, así que necesita una clave secreta. El código de edición son 32 bytes aleatorios, imposibles de adivinar, y con una función hash simple basta.
+- **Una sola consulta para comprobar y actualizar.** La ruta hace "actualiza esta fila si el id, el estado `activa` y el hash coinciden". Cualquier rechazo (código incorrecto, id inexistente, incidencia resuelta o antigua sin código) devuelve el mismo mensaje, para que nadie pueda saber cuál de esas cosas falla.
+- **El código viaja con `Cache-Control: no-store`** y no se escribe en ningún registro.
+- **Validación compartida.** Las reglas de la descripción y del nivel se sacaron a funciones comunes que usan tanto crear como editar, para que no haya dos copias que se desincronicen.
+- **Lectura segura de `localStorage`.** Solo en el navegador, dentro de la respuesta del `fetch`, y se ignora el contenido si no tiene la forma esperada.
+- **Sin borrado ni historial de cambios**, para mantener la primera versión simple.
+
+**Limitación aceptada:** el código vive en el navegador. Si el usuario borra los datos o cambia de móvil, pierde la posibilidad de editar esa incidencia. La incidencia no se borra: sigue en el mapa y puede marcarse como resuelta. Editar desde cualquier dispositivo requeriría cuentas de usuario, que quedan para la segunda versión.
+
+**Problemas y cómo los resolví**
+1. **Dudé de si perder el código "borraba" la incidencia.** No: la incidencia vive en la base de datos y el código es solo la llave para editarla. Distinguirlo me ayudó a aceptar la limitación con criterio.
+2. **Ejecuté otra vez un script de SQL que ya había ejecutado** al añadir la columna nueva, y falló porque la columna `peligro` ya existía. Aprendizaje: los cambios de esquema se ejecutan una vez y en consultas separadas; y lo que se repite debe ser idempotente (`if not exists`).
+3. **Al probar con `curl`, el servidor no estaba arrancado.** El error "Could not connect to server" no era del código: faltaba tener `pnpm dev` en una terminal y los `curl` en otra.
+4. **El proyecto de Supabase estaba pausado** tras más de una semana sin actividad, y la API devolvía 500. Esa fue la señal de que el despliegue necesitará una tarea programada que consulte la base de datos cada día.
+5. **Cambié las props del formulario** (de `onEnviada` a `onGuardada`) y `tsc` marcó el error en `Principal.tsx`, como esperaba. Usé el compilador como lista de cosas por arreglar.
+
+**Pruebas:** probé el `PATCH` con `curl` en cinco casos (código correcto: 200; código incorrecto: 403; código con formato inválido: 400; id inexistente: 403; incidencia antigua sin código: 403), comprobé que no se modifica ninguna fila en los rechazos, y que ninguna respuesta de la API incluye el código ni su hash. En el navegador: crear, ver el botón **Editar** solo en mi incidencia, editar, recargar, y comprobar en ventana de incógnito que sin el código no aparece el botón.
+
+**Pendiente:** el límite anti-spam (fase 6) y los detalles de uso en móvil (el teclado al escribir y la barra del navegador).
+
+**Qué aprendí:** que en una app sin cuentas la identidad hay que diseñarla, y que la decisión importante no era el código, sino qué pasa cuando se pierde. Y que hacer una sola comprobación en la propia consulta evita dar pistas a quien intente atacar.
