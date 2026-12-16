@@ -1,7 +1,7 @@
 'use client';
 
-import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import { useEffect } from 'react';
+import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import type { LatLngTuple } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -25,6 +25,8 @@ interface MapaProps {
   puntoElegido: LatLngTuple | null;
   eligiendoPunto: boolean;
   onElegirPunto: (lat: number, lng: number) => void;
+  idsEditables: ReadonlySet<string>;
+  onEditar: (incidencia: IncidenciaPublica) => void;
 }
 
 // Escucha los toques en el mapa solo cuando se está eligiendo un punto
@@ -42,7 +44,6 @@ function SelectorDePunto({
   });
   return null;
 }
-
 
 // Cuando se elige un punto en la mitad inferior, sube el mapa para que
 // el punto no quede tapado por el formulario
@@ -63,12 +64,55 @@ function AjustarVista({ punto }: { punto: LatLngTuple | null }) {
   return null;
 }
 
+function MarcadorIncidencia({
+  incidencia,
+  editable,
+  onEditar,
+}: {
+  incidencia: IncidenciaPublica;
+  editable: boolean;
+  onEditar: (incidencia: IncidenciaPublica) => void;
+}) {
+  const mapa = useMap();
+
+  return (
+    <Marker
+      position={[incidencia.lat, incidencia.lng]}
+      icon={crearIcono(COLORES_PELIGRO[incidencia.peligro])}
+    >
+      <Popup>
+        <span
+          className={`${COLORES_PELIGRO[incidencia.peligro]} ${
+            incidencia.peligro === 'bajo' ? 'text-black' : 'text-white'
+          } rounded px-2 py-0.5 text-sm font-semibold`}
+        >
+          {ETIQUETAS_PELIGRO[incidencia.peligro]}
+        </span>
+        <p>{incidencia.descripcion}</p>
+        {editable && (
+          <button
+            type="button"
+            onClick={() => {
+              mapa.closePopup();
+              onEditar(incidencia);
+            }}
+            className="rounded bg-blue-600 px-3 py-1 text-sm font-medium text-white hover:bg-blue-700"
+          >
+            Editar
+          </button>
+        )}
+      </Popup>
+    </Marker>
+  );
+}
 
 export default function Mapa({
   incidencias,
   puntoElegido,
   eligiendoPunto,
   onElegirPunto,
+  idsEditables,
+  onEditar,
 }: MapaProps) {
   return (
     <MapContainer
@@ -84,22 +128,12 @@ export default function Mapa({
       <SelectorDePunto activo={eligiendoPunto} onElegir={onElegirPunto} />
       <AjustarVista punto={puntoElegido} />
       {incidencias.map((inc) => (
-        <Marker
+        <MarcadorIncidencia
           key={inc.id}
-          position={[inc.lat, inc.lng]}
-          icon={crearIcono(COLORES_PELIGRO[inc.peligro])}
-        >
-          <Popup>
-            <span
-              className={`${COLORES_PELIGRO[inc.peligro]} ${
-                inc.peligro === 'bajo' ? 'text-black' : 'text-white'
-              } rounded px-2 py-0.5 text-sm font-semibold`}
-            >
-              {ETIQUETAS_PELIGRO[inc.peligro]}
-            </span>
-            <p>{inc.descripcion}</p>
-          </Popup>
-        </Marker>
+          incidencia={inc}
+          editable={idsEditables.has(inc.id)}
+          onEditar={onEditar}
+        />
       ))}
       {puntoElegido && (
         <Marker position={puntoElegido} icon={crearIcono('bg-blue-600')} />
